@@ -198,6 +198,21 @@ bool CNetworkStream::__SendPacket(int size, void* buffer)
 {
 	BYTE header = getPacketHeader(buffer, size);
 	DEBUG_INFO_LEVEL_4("Hook SendPacket called header = %d return size=%d", header, size);
+
+	// DIAGNOSTIC (gated by send_log toggle, default OFF): log each outbound packet's header + size to
+	// send_log.txt. Flags shop candidates by the known struct sizes -- TPacketCGMyShop = 35 (1 hdr + 33
+	// sign + 1 count), TShopItemTable = 13 -- so the private-shop build packet stands out without dumping
+	// full bodies. Lets us confirm whether uBot's BuildPrivateShop actually emits a CG_MYSHOP packet.
+	extern bool ExToggle_SendLog();
+	if (ExToggle_SendLog() && size > 0 && buffer) {
+		FILE* slf = fopen("send_log.txt", "a");
+		if (slf) {
+			setvbuf(slf, NULL, _IONBF, 0);
+			const char* tag = (size == 35) ? "  <-- CG_MYSHOP?" : (size == 13 ? "  <-- shop-item?" : "");
+			fprintf(slf, "hdr=%d size=%d%s\n", (int)header, size, tag);
+			fclose(slf);
+		}
+	}
 	//PacketFilter
 	if (size > 0 && printToConsole) {
 		BYTE* byte_buffer = (BYTE*)buffer;

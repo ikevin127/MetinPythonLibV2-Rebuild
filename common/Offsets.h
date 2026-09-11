@@ -71,6 +71,12 @@ std::map<int, Pattern> memPatterns = {
 	//psw_tnt-protected/dead, so we call this leaf (it builds TPacketCGUseSkill + Send + SendSequence itself).
 	//Anchored on entry + the use-skill packet build: two 'mov byte,0x4C'(HEADER_CG_USE_SKILL) + load both args
 	//([ebp+08] index, [ebp+0C] vid) + 'push 9'(packet size). Volatile cookie/local/call-rel32 bytes wildcarded.
-	{SENDUSESKILL_PACKET_FUNCTION,Pattern(STR(SENDUSESKILL_PACKET_FUNCTION), 0, "\x55\x8b\xec\x83\xec\x00\xa1\x00\x00\x00\x00\x33\xc5\x89\x45\xfc\x89\x4d\x00\xc6\x45\x00\x4c\x8d\x45\x00\x50\x8b\x4d\x00\xe8\x00\x00\x00\x00\x0f\xb6\xc8\x85\xc9\x75\x00\x32\xc0\xeb\x00\xc6\x45\x00\x4c\x8b\x55\x08\x89\x55\x00\x8b\x45\x0c\x89\x45\x00\x8d\x4d\x00\x51\x6a\x09\x8b\x4d\x00\xe8", "xxxxx?x????xxxxxxx?xx?xxx?xxx?x????xxxxxx?xxx?xx?xxxxxx?xxxxx?xx?xxxxx?x")}
+	{SENDUSESKILL_PACKET_FUNCTION,Pattern(STR(SENDUSESKILL_PACKET_FUNCTION), 0, "\x55\x8b\xec\x83\xec\x00\xa1\x00\x00\x00\x00\x33\xc5\x89\x45\xfc\x89\x4d\x00\xc6\x45\x00\x4c\x8d\x45\x00\x50\x8b\x4d\x00\xe8\x00\x00\x00\x00\x0f\xb6\xc8\x85\xc9\x75\x00\x32\xc0\xeb\x00\xc6\x45\x00\x4c\x8b\x55\x08\x89\x55\x00\x8b\x45\x0c\x89\x45\x00\x8d\x4d\x00\x51\x6a\x09\x8b\x4d\x00\xe8", "xxxxx?x????xxxxxxx?xx?xxx?xxx?x????xxxxxx?xxx?xx?xxxxxx?xxxxx?xx?xxxxx?x")},
+
+	//CPythonNetworkStream::SendBuildPrivateShopPacket(name, &itemVector, coinType) - alive leaf that builds
+	//HEADER_CG_MYSHOP(0x4B) and sends it (private-shop creation). RE'd via CE: entry + /GS cookie load +
+	//name-null-check (83 7D 08 00 75 07 32 C0) + the 'jmp' to the abort tail + 'mov byte[ebp-2D],0x4B' (the
+	//CG_MYSHOP header). Cookie absolute operand + the rel32 jmp displacement wildcarded; verified UNIQUE.
+	{SENDBUILDPRIVATESHOP_FUNCTION,Pattern(STR(SENDBUILDPRIVATESHOP_FUNCTION), 0, "\x55\x8b\xec\x83\xec\x68\xa1\x00\x00\x00\x00\x33\xc5\x89\x45\xfc\x89\x4d\xcc\x83\x7d\x08\x00\x75\x07\x32\xc0\xe9\x00\x00\x00\x00\xc6\x45\xd3\x4b", "xxxxxxx????xxxxxxxxxxxxxxxxx????xxxx")}
 };
 

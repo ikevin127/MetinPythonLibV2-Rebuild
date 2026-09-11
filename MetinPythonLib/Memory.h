@@ -39,6 +39,8 @@ public:
 	inline bool callProcess(ClassPointer p) { if(!processHook->originalFunction) return false; return processHook->originalFunction(p); }
 	inline bool callGet(ClassPointer cp, CMappedFile& file, const char* fileName, void** buffer) { if(!getEtherPacketHook->originalFunction) return false; return getEtherPacketHook->originalFunction(cp, file, fileName, (LPCVOID*)buffer); }
 	inline bool callCheckPacket(BYTE * header) { if(!checkPacketHook->originalFunction || !getNetworkStream()) return false; return checkPacketHook->originalFunction(getNetworkStream(),header); }
+	// Passthrough to the original SendBuildPrivateShopPacket (diagnostic hook forwards to this).
+	inline bool callSendBuildPrivateShop(ClassPointer p, const char* name, void* itemVec, DWORD coin) { if(!sendBuildShopHook || !sendBuildShopHook->originalFunction) return false; return sendBuildShopHook->originalFunction(p, name, itemVec, coin); }
 	inline bool callRecvPacket(int size, void* buffer) { if(!recvHook->originalFunction) return false; return recvHook->originalFunction(getNetworkStream(), size, buffer); }
 
 	//Client functions
@@ -93,6 +95,7 @@ private:
 	DetoursHook<tProcess>* processHook;
 	DetoursHook<tCheckPacket>* checkPacketHook;
 	DetoursHook<tSendAttackPacket>* sendAttackPacketHook;
+	DetoursHook<tSendBuildPrivateShop>* sendBuildShopHook;   // DIAGNOSTIC: observe private-shop send
 
 	//Memory patches
 	CMemoryPatch* graphicPatch;
@@ -115,6 +118,7 @@ private:
 	void* processAddr;
 	void* checkPacketAddr;
 	void* sendAttackPacketAddr;
+	void* sendBuildShopAddr;   // DIAGNOSTIC: SendBuildPrivateShopPacket leaf
 	void* skipGraphicsAddr;
 
 	tLocalToGlobalPosition	localToGlobalFunc;

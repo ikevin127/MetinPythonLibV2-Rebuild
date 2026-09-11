@@ -47,6 +47,7 @@
 #define EFFECT_CREATE_FUNCTION 27
 #define SENDUSESKILL_PACKET_FUNCTION 28
 #define NEW_ATTACK_FUNCTION 29
+#define SENDBUILDPRIVATESHOP_FUNCTION 30
 
 
 #define GLOBAL_PATTERN "\x55\x8b\xec\x83\xec\x00\x89\x4d\x00\xc6\x45\x00\x00\x8d\x45\x00\x50\x8b\x4d\x00\xe8\x00\x00\x00\x00\x0f\xb6\x00\x85\xc9\x75\x00\x32\xc0\xe9\x00\x00\x00\x00\x8b\x4d\x00\xe8\x00\x00\x00\x00\x0f\xb6\x00\x85\xd2\x75\x00\xb0\x00\xeb\x00\x8d\x45\x00\x89\x45\x00\x8b\x4d\x00\xc6\x01\x00\xba\x00\x00\x00\x00\x8b\x45\x00\x66\x89\x50\x00\x6a\x00\x6a\x00\x8d\x4d\x00\x51\xe8\x00\x00\x00\x00\x83\xc4\x00\xc6\x45\x00\x00\xc6\x45\x00\x00\x8b\x55"
@@ -79,6 +80,11 @@ typedef bool(__thiscall* tSendAttackPacket)(ClassPointer classPointer, BYTE type
 typedef bool(__thiscall* tSendShootPacket)(ClassPointer classPointer, DWORD uSkill);
 // Alive client leaf CPythonNetworkStream::SendUseSkillPacket(skillIndex, targetVID) @ SENDUSESKILL_PACKET_FUNCTION.
 typedef bool(__thiscall* tSendUseSkillPacket)(ClassPointer classPointer, DWORD dwSkillIndex, DWORD dwTargetVID);
+// Alive client leaf CPythonNetworkStream::SendBuildPrivateShopPacket(name, itemVector*, coinType) @
+// SENDBUILDPRIVATESHOP_FUNCTION. Builds HEADER_CG_MYSHOP(0x4B) {hdr; szSign[32]; bCount; WORD coin} + item
+// entries (sizeof=0x42 each) and sends. itemVec is &std::vector<TShopItemTable> (begin@+0, end@+4 ->
+// count=(end-begin)/0x42). Hooked purely as a DIAGNOSTIC to confirm uBot's shop.BuildPrivateShop reaches it.
+typedef bool(__thiscall* tSendBuildPrivateShop)(ClassPointer classPointer, const char* name, void* itemVec, DWORD coinType);
 // CPythonPlayer::NEW_Attack() -- the "hold Space" attack. Handles bow (shoots current target) + melee
 // (faces-current-dir animated swing + battle packet) internally. 'this' = CPythonPlayer singleton.
 // RE'd sig @ NEW_ATTACK_FUNCTION (see Offsets.h). No args, no return.

@@ -107,11 +107,12 @@ static void pinGameWindow()
 // a toggle actually landed rather than guessing.
 struct ExToggles {
 	bool gil_guard, app_python, app_autohunt, app_reentry, packet_gil, checkpacket, recover_getattr;
-	ExToggles() : gil_guard(true), app_python(true), app_autohunt(true), app_reentry(true), packet_gil(true), checkpacket(true), recover_getattr(true) {}
+	bool send_log;   // DIAGNOSTIC, default OFF: log outbound packet header+size to send_log.txt
+	ExToggles() : gil_guard(true), app_python(true), app_autohunt(true), app_reentry(true), packet_gil(true), checkpacket(true), recover_getattr(true), send_log(false) {}
 	bool operator!=(const ExToggles& o) const {
 		return gil_guard != o.gil_guard || app_python != o.app_python || app_autohunt != o.app_autohunt
 			|| app_reentry != o.app_reentry || packet_gil != o.packet_gil || checkpacket != o.checkpacket
-			|| recover_getattr != o.recover_getattr;
+			|| recover_getattr != o.recover_getattr || send_log != o.send_log;
 	}
 };
 static ExToggles g_tg;
@@ -124,6 +125,8 @@ bool ExToggle_RecoverGetattr() { return g_tg.recover_getattr; }  // used by main
 bool ExToggle_CheckPacket() { return g_tg.checkpacket; }  // used by NetworkStream.cpp -- 0 skips the packet-hook
                                                           // python processing (InstancesList + callbacks) to
                                                           // bisect the teleport UAF. Entity detection stops when 0.
+bool ExToggle_SendLog() { return g_tg.send_log; }        // used by NetworkStream.cpp __SendPacket -- 1 logs each
+                                                          // outbound packet's header+size to send_log.txt (default 0)
 
 static void reloadToggles() {
 	std::string path(getDllPath());
@@ -147,6 +150,7 @@ static void reloadToggles() {
 			else if (k == "packet_gil")   t.packet_gil   = b;
 			else if (k == "checkpacket")  t.checkpacket  = b;
 			else if (k == "recover_getattr") t.recover_getattr = b;
+				else if (k == "send_log")        t.send_log        = b;
 		}
 	}
 	fclose(f);

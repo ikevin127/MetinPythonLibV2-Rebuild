@@ -45,6 +45,36 @@ bool __fastcall __SendAttackPacket(ClassPointer classPointer, DWORD EDX, BYTE ty
 	return net.__SendAttackPacket(type, vid);
 }
 
+// DIAGNOSTIC hook on CPythonNetworkStream::SendBuildPrivateShopPacket (SENDBUILDPRIVATESHOP_FUNCTION).
+// Fires exactly when uBot's shop.BuildPrivateShop(name, coin) reaches the alive send leaf, so it proves
+// whether the client actually emits CG_MYSHOP. Gated by the send_log toggle; pure passthrough otherwise.
+// Logs the shop name, coin type, and the item count read from the &std::vector arg ((end-begin)/0x42).
+bool __fastcall __SendBuildPrivateShop(ClassPointer classPointer, DWORD edx, const char* name, void* itemVec, DWORD coinType) {
+	CMemory& mem = CMemory::Instance();
+	extern bool ExToggle_SendLog();
+	if (ExToggle_SendLog()) {
+		int count = -1;
+		char nameBuf[64]; nameBuf[0] = 0;
+		__try {
+			if (itemVec) {
+				DWORD begin = *(DWORD*)((DWORD)itemVec + 0);
+				DWORD end   = *(DWORD*)((DWORD)itemVec + 4);
+				if (end >= begin) count = (int)((end - begin) / 0x42);
+			}
+			if (name) { strncpy(nameBuf, name, 63); nameBuf[63] = 0; }
+		}
+		__except (EXCEPTION_EXECUTE_HANDLER) { count = -2; }
+		FILE* f = fopen("shop_send.txt", "a");
+		if (f) {
+			setvbuf(f, NULL, _IONBF, 0);
+			fprintf(f, "SendBuildPrivateShop FIRED: this=0x%08X name='%s' coin=%u itemCount=%d\n",
+				(unsigned)classPointer, nameBuf, (unsigned)coinType, count);
+			fclose(f);
+		}
+	}
+	return mem.callSendBuildPrivateShop(classPointer, name, itemVec, coinType);
+}
+
 
 
 bool __fastcall __SendSequencePacket(DWORD classPointer)
@@ -130,6 +160,7 @@ CMemory::~CMemory()
 	delete backgroundCheckAdvHook;
 	delete instanceBaseCheckAdvHook;
 	delete sendHook;
+	delete sendBuildShopHook;
 	delete recvHook;
 	delete getEtherPacketHook;
 	delete sendSequenceHook;
@@ -168,6 +199,7 @@ bool CMemory::setupPatterns(HMODULE hDll)
 	processAddr = addrLoader.GetAddress(PYTHONAPP_PROCESS);
 	checkPacketAddr = addrLoader.GetAddress(CHECK_PACKET_FUNCTION);
 	sendAttackPacketAddr = addrLoader.GetAddress(SENDATTACK_FUNCTION);
+	sendBuildShopAddr = addrLoader.GetAddress(SENDBUILDPRIVATESHOP_FUNCTION); // DIAGNOSTIC: private-shop send leaf
 	skipGraphicsAddr = addrLoader.GetAddress(RENDER_MID_FUNCTION);
 
 	//sendAttackPacketFunc = (tSendAttackPacket)addrLoader.GetAddress(SENDATTACK_FUNCTION);
@@ -262,6 +294,7 @@ bool CMemory::setupHooks()
 	setMoveToDirectionHook = new DetoursHook<tMoveToDirection>((tMoveToDirection)moveToDirectionAddr, __MoveToDirection);
 	checkPacketHook = new DetoursHook<tCheckPacket>((tCheckPacket)checkPacketAddr, __CheckPacket);
 	sendAttackPacketHook = new DetoursHook<tSendAttackPacket>((tSendAttackPacket)sendAttackPacketAddr, __SendAttackPacket);
+	sendBuildShopHook = new DetoursHook<tSendBuildPrivateShop>((tSendBuildPrivateShop)sendBuildShopAddr, __SendBuildPrivateShop);
 
 	traceFHook = new DetoursHook<tTracef>((tTracef)traceFFuncAddr, __Tracef);
 	tracenFHook = new DetoursHook<tTracef>((tTracef)tracenFFuncAddr, __Tracenf);
@@ -296,6 +329,39 @@ bool CMemory::setupHooks()
 	//setMoveToDirectionHook->HookFunction();
 	checkPacketHook->HookFunction(); // walker build PHASE 1: re-enabled to drive InstancesList (recv/send stay off)
 	//sendAttackPacketHook->HookFunction();
+
+	// DIAGNOSTIC: enable the outbound Send hook so __SendPacket can log packets (gated by the send_log
+	// toggle). __SendPacket is a pure passthrough (calls the original), so this is behavior-neutral. Only
+	// hook if SEND resolved to a sane EXE address -- a dead/ambiguous signature must NOT be patched or it
+	// crashes. Result is written to send_hook_init.txt so we can confirm whether it hooked.
+	{
+		DWORD exeBase = (DWORD)GetModuleHandle(NULL);
+		DWORD sa = (DWORD)sendAddr;
+		bool ok = (sa > exeBase && sa < exeBase + 0x08000000);
+		if (ok)
+			ok = sendHook->HookFunction();
+		FILE* hf = fopen("send_hook_init.txt", "w");
+		if (hf) {
+			fprintf(hf, "exeBase=0x%08X sendAddr=0x%08X hooked=%d\n", exeBase, sa, ok ? 1 : 0);
+			fclose(hf);
+		}
+	}
+
+	// DIAGNOSTIC: install the SendBuildPrivateShopPacket hook (alive leaf, clean /GS prologue -> detour-safe).
+	// Only if the sig resolved to a sane EXE address (never DetourAttach a NULL/garbage address). Writes
+	// shop_send_hook_init.txt so we can confirm it hooked; when it fires it appends to shop_send.txt.
+	{
+		DWORD exeBase = (DWORD)GetModuleHandle(NULL);
+		DWORD sa = (DWORD)sendBuildShopAddr;
+		bool ok = (sa > exeBase && sa < exeBase + 0x08000000);
+		if (ok)
+			ok = sendBuildShopHook->HookFunction();
+		FILE* hf = fopen("shop_send_hook_init.txt", "w");
+		if (hf) {
+			fprintf(hf, "exeBase=0x%08X sendBuildShopAddr=0x%08X hooked=%d\n", exeBase, sa, ok ? 1 : 0);
+			fclose(hf);
+		}
+	}
 	return true;
 }
 
