@@ -353,7 +353,9 @@ bool CMemory::setupHooks()
 	{
 		DWORD exeBase = (DWORD)GetModuleHandle(NULL);
 		DWORD sa = (DWORD)sendBuildShopAddr;
-		bool ok = (sa > exeBase && sa < exeBase + 0x08000000);
+		// DISABLED 2026-12-18 (26.2.11): diagnostic-only (found the 2-arg BuildPrivateShop fix), uBot never
+		// uses it -- don't patch client code we don't need. Flip back to the range check to re-enable.
+		bool ok = false; // (sa > exeBase && sa < exeBase + 0x08000000);
 		if (ok)
 			ok = sendBuildShopHook->HookFunction();
 		FILE* hf = fopen("shop_send_hook_init.txt", "w");
